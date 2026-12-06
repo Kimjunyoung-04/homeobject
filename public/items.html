@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>물건 - HomeObject</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1f8f5f">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <h1>우리 집 물건</h1>
+    <a class="icon-btn" href="/alerts.html" aria-label="알림" data-icon="bell"><span class="badge-dot" id="bellBadge" style="display:none"></span></a>
+  </header>
+
+  <div class="page">
+    <div class="segment" id="typeTabs">
+      <button data-type="">전체</button>
+      <button data-type="FOOD">식재료</button>
+      <button data-type="HOUSEHOLD">생활용품</button>
+      <button data-type="MEDICINE">상비약</button>
+    </div>
+
+    <div class="search mt12">
+      <input class="input" id="q" placeholder="이름으로 검색">
+    </div>
+
+    <div id="stateChips">
+      <div class="chips wrap">
+        <button class="chip" data-state="">전체 상태</button>
+        <button class="chip" data-state="EXPIRED">기한 지남</button>
+        <button class="chip" data-state="SOON">임박</button>
+        <button class="chip" data-state="OK">여유</button>
+      </div>
+      <div class="chips wrap" style="padding-top:6px">
+        <button class="chip" data-loc="">모든 위치</button>
+        <button class="chip" data-loc="FRIDGE">냉장</button>
+        <button class="chip" data-loc="FREEZER">냉동</button>
+        <button class="chip" data-loc="ROOM">실온</button>
+      </div>
+    </div>
+
+    <div class="row mt8" style="align-items:center">
+      <span class="muted" id="countText"></span>
+      <select class="select" id="sort" style="flex:none;width:auto;padding:7px 10px;font-size:13px">
+        <option value="due">기한 임박순</option>
+        <option value="recent">최근 등록순</option>
+        <option value="name">이름순</option>
+      </select>
+      <select class="select" id="status" style="flex:none;width:auto;padding:7px 10px;font-size:13px">
+        <option value="ACTIVE">보관 중</option>
+        <option value="DONE">정리된 물건</option>
+      </select>
+    </div>
+
+    <div class="list grid-desktop mt12" id="list"></div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script src="/js/item-sheet.js"></script>
+<script>
+  renderNav('items');
+  const params = new URLSearchParams(location.search);
+  const filter = { type: params.get('type') || '', state: params.get('state') || '', location: '', q: '', sort: 'due', status: 'ACTIVE' };
+  let alertDays = 3;
+
+  function syncUI() {
+    $$('#typeTabs button').forEach((b) => b.classList.toggle('active', b.dataset.type === filter.type));
+    $$('#stateChips [data-state]').forEach((b) => b.classList.toggle('active', b.dataset.state === filter.state));
+    $$('#stateChips [data-loc]').forEach((b) => b.classList.toggle('active', b.dataset.loc === filter.location));
+    $('#q').placeholder = filter.type === 'MEDICINE' ? '증상으로 검색 (예: 두통, 콧물, 상처)' : '이름으로 검색';
+  }
+
+  async function load() {
+    syncUI();
+    const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v));
+    const rows = await api('/api/items?' + qs);
+    $('#countText').textContent = `${rows.length}개`;
+    const list = $('#list');
+    list.innerHTML = rows.length
+      ? rows.map((it) => itemRow(it, alertDays)).join('')
+      : `<div class="card empty">${filter.q ? '검색 결과가 없어요' : '물건이 없어요'}<br><a href="/add.html" class="btn small mt12">＋ 물건 등록하기</a></div>`;
+    $$('.item', list).forEach((el) => el.addEventListener('click', () => showItemDetail(el.dataset.id, refresh, alertDays)));
+  }
+  const refresh = () => { load().catch((e) => toast(e.message)); loadBellBadge(); };
+
+  $$('#typeTabs button').forEach((b) => b.addEventListener('click', () => { filter.type = b.dataset.type; refresh(); }));
+  $$('#stateChips [data-state]').forEach((b) => b.addEventListener('click', () => { filter.state = b.dataset.state; refresh(); }));
+  $$('#stateChips [data-loc]').forEach((b) => b.addEventListener('click', () => { filter.location = b.dataset.loc; refresh(); }));
+  $('#sort').addEventListener('change', (e) => { filter.sort = e.target.value; refresh(); });
+  $('#status').addEventListener('change', (e) => { filter.status = e.target.value; refresh(); });
+  let timer;
+  $('#q').addEventListener('input', (e) => { clearTimeout(timer); timer = setTimeout(() => { filter.q = e.target.value.trim(); refresh(); }, 300); });
+
+  api('/api/notifications/summary').then((s) => { alertDays = s.alertDays; }).catch(() => {}).finally(refresh);
+</script>
+</body>
+</html>

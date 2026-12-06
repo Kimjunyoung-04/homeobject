@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>HomeObject</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1f8f5f">
+</head>
+<body>
+<script>
+  // 로그인 되어 있으면 홈, 아니면 로그인 화면으로
+  fetch('/api/auth/me', { credentials: 'same-origin' })
+    .then((r) => { location.replace(r.ok ? '/home.html' : '/login.html'); })
+    .catch(() => location.replace('/login.html'));
+</script>
+</body>
+</html>

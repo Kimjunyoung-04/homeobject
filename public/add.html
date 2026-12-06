@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>물건 등록 - HomeObject</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1f8f5f">
+  <link rel="stylesheet" href="/css/style.css">
+  <!-- 바코드 인식 라이브러리 (휴대폰 카메라는 HTTPS 또는 localhost 에서만 동작) -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- PC 화면에 QR 코드 그리기 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="back" onclick="history.length > 1 ? history.back() : location.href='/home.html'">‹</button>
+    <h1>물건 등록</h1>
+  </header>
+
+  <div class="page">
+    <!-- STEP 1: 제품 찾기 -->
+    <section id="step1">
+      <div class="card mobile-only" id="pcBanner" style="display:none;background:var(--main-soft);color:var(--main-dark);font-weight:700">PC와 연결됨 · 여기서 등록하면 PC 화면에 바로 나타나요</div>
+      <div class="desk-2col"><div>
+      <div class="card">
+        <div id="reader" style="display:none"></div>
+        <div class="scan-box" id="scanBox">
+          <div class="scan-ico"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12"/></svg></div>
+          <div style="font-weight:700;color:var(--text);margin:6px 0 2px">바코드를 찍어서 등록</div>
+          <div class="muted">제품명이 자동으로 입력돼요</div>
+        </div>
+        <div class="btn-grid mt12">
+          <button class="btn" id="startScan">카메라로 스캔</button>
+          <label class="btn light" for="scanFile" style="margin:0">사진으로 스캔</label>
+        </div>
+        <input type="file" id="scanFile" accept="image/*" capture="environment" hidden>
+        <button class="btn gray mt8" id="stopScan" style="display:none">스캔 멈추기</button>
+        <p class="hint" id="scanHint"></p>
+      </div>
+
+      <div class="card">
+        <div class="field" style="margin-bottom:0">
+          <label>바코드 번호 직접 입력</label>
+          <div class="row">
+            <input class="input" id="barcodeInput" inputmode="numeric" placeholder="예) 8809990000011" style="flex:2">
+            <button class="btn small" id="barcodeBtn" style="flex:none">조회</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field" style="margin-bottom:8px">
+          <label>바코드가 없으면 이름으로 찾기</label>
+          <div class="search"><input class="input" id="nameSearch" placeholder="예) 우유, 휴지, 감기약"></div>
+        </div>
+        <div class="list" id="searchResult"></div>
+        <button class="btn gray mt8" id="newProductBtn">＋ 목록에 없는 제품 직접 등록</button>
+      </div>
+      </div>
+      <div class="desk-only" id="pair">
+        <div class="card pair-box">
+          <h3 style="margin:0 0 4px">휴대폰으로 바코드 찍기</h3>
+          <p class="muted" style="margin:0">휴대폰 카메라로 아래 QR 코드를 찍으면<br>휴대폰이 바코드 스캐너가 돼요.</p>
+          <div id="qr"></div>
+          <div><span class="pair-status" id="pairStatus"><i></i>연결 대기 중</span></div>
+          <p class="hint" id="pairHint"></p>
+          <button class="btn gray small mt8" id="newQr">새 QR 코드 만들기</button>
+        </div>
+        <div class="section-title"><h2>방금 등록된 물건</h2><span class="muted">자동 갱신</span></div>
+        <div class="list live-list" id="liveList"><p class="muted">휴대폰에서 등록하면 여기에 바로 나타나요.</p></div>
+      </div>
+      </div>
+    </section>
+
+    <!-- 새 제품 등록 -->
+    <section id="stepNew" style="display:none">
+      <form class="card form-narrow" id="newProductForm">
+        <h3 style="margin:0 0 4px">새 제품 등록</h3>
+        <p class="muted" style="margin:0 0 14px">처음 보는 바코드예요. 한 번만 등록하면 다음부터 자동으로 인식돼요.</p>
+        <div class="field"><label>바코드 (선택)</label><input class="input" name="barcode" id="newBarcode"></div>
+        <div class="field"><label>제품명</label><input class="input" name="name" required placeholder="예) 저지방 우유 1L"></div>
+        <div class="field"><label>제조사 (선택)</label><input class="input" name="maker"></div>
+        <div class="row">
+          <div class="field"><label>종류</label>
+            <select class="select" id="newType">
+              <option value="FOOD">식재료</option><option value="HOUSEHOLD">생활용품</option><option value="MEDICINE">상비약</option>
+            </select>
+          </div>
+          <div class="field"><label>카테고리</label><select class="select" name="categoryId" id="newCategory"></select></div>
+        </div>
+        <div class="field"><label>관리 방식</label>
+          <select class="select" name="manageType" id="newManage">
+            <option value="EXPIRY">기한형 - 유통기한/소비기한이 있어요</option>
+            <option value="STOCK">재고형 - 쓰면 줄고 다 쓰면 다시 사요</option>
+            <option value="REPLACE">교체형 - 주기적으로 새 것으로 바꿔요</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="field"><label id="daysLabel">기본 소비기한(일)</label><input class="input" type="number" min="1" name="defaultDays" required value="7"></div>
+          <div class="field" id="openedField"><label>개봉 후(일)</label><input class="input" type="number" min="1" name="openedDays" placeholder="없으면 비움"></div>
+        </div>
+        <div class="field"><label>기본 보관 위치</label>
+          <select class="select" name="storage"><option value="FRIDGE">냉장</option><option value="FREEZER">냉동</option><option value="ROOM">실온</option></select>
+        </div>
+        <div class="field">
+          <label>제품 이미지 <span class="muted" style="font-weight:400">(목록에서 비슷한 것을 골라 주세요)</span></label>
+          <input type="hidden" name="imageKey" id="newImageKey">
+          <div class="img-grid" id="imageGrid"></div>
+        </div>
+        <div class="field" id="efficacyField" style="display:none"><label>효능 / 증상 (검색에 사용)</label><input class="input" name="efficacy" placeholder="예) 두통, 발열, 근육통"></div>
+        <button class="btn">제품 등록하고 계속</button>
+        <button type="button" class="btn gray mt8" onclick="showStep('step1')">취소</button>
+      </form>
+    </section>
+
+    <!-- STEP 2: 우리 집 물건으로 등록 -->
+    <section id="step2" style="display:none">
+      <div class="form-narrow">
+      <div class="card" id="productSummary"></div>
+      <form class="card" id="itemForm">
+        <div class="row">
+          <div class="field"><label>수량</label><input class="input" type="number" min="1" name="quantity" value="1"></div>
+          <div class="field"><label>가격(원)</label><input class="input" type="number" min="0" name="price" value="0"></div>
+        </div>
+        <div class="field"><label>보관 위치</label>
+          <select class="select" name="location" id="itemLocation"><option value="FRIDGE">냉장</option><option value="FREEZER">냉동</option><option value="ROOM">실온</option></select>
+        </div>
+        <div class="field"><label id="purchaseLabel">구매일</label><input class="input" type="date" name="purchaseDate" id="purchaseDate"></div>
+        <div class="field">
+          <label id="dueLabel">소비기한</label>
+          <input class="input" type="date" name="dueDate" id="dueDate" required>
+          <p class="hint" id="dueHint"></p>
+        </div>
+        <div class="field" id="openedCheck">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:600;color:var(--text)">
+            <input type="checkbox" name="isOpened" style="width:18px;height:18px"> 이미 개봉했어요
+          </label>
+        </div>
+        <div class="field"><label>메모 (선택)</label><input class="input" name="memo" placeholder="예) 김치찌개용"></div>
+        <button class="btn">등록하기</button>
+        <button type="button" class="btn gray mt8" onclick="showStep('step1')">다른 제품 찾기</button>
+      </form>
+    </div>
+    </section>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+  renderNav('add');
+  let product = null;
+  let categories = [];
+  let scanner = null;
+
+  function showStep(id) {
+    ['step1', 'stepNew', 'step2'].forEach((s) => { $('#' + s).style.display = s === id ? 'block' : 'none'; });
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- 바코드 스캔 ----------
+  function scannerAvailable() {
+    if (typeof Html5Qrcode === 'undefined') { $('#scanHint').textContent = '바코드 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; return false; }
+    return true;
+  }
+  function getScanner() {
+    if (!scanner) {
+      const F = Html5QrcodeSupportedFormats;
+      scanner = new Html5Qrcode('reader', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.QR_CODE], verbose: false });
+    }
+    return scanner;
+  }
+  async function stopScan() {
+    if (scanner && scanner.isScanning) await scanner.stop().catch(() => {});
+    $('#reader').style.display = 'none';
+    $('#scanBox').style.display = 'block';
+    $('#stopScan').style.display = 'none';
+  }
+
+  $('#startScan').addEventListener('click', async () => {
+    if (!scannerAvailable()) return;
+    if (!window.isSecureContext) {
+      $('#scanHint').className = 'hint err';
+      $('#scanHint').textContent = '카메라는 HTTPS 또는 localhost 주소에서만 켜져요. "사진으로 스캔"이나 번호 직접 입력을 이용해 주세요.';
+      return;
+    }
+    $('#reader').style.display = 'block';
+    $('#scanBox').style.display = 'none';
+    $('#stopScan').style.display = 'flex';
+    $('#scanHint').className = 'hint';
+    $('#scanHint').textContent = '바코드를 화면 가운데에 맞춰 주세요.';
+    try {
+      await getScanner().start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 260, height: 130 } },
+        async (text) => { await stopScan(); lookupBarcode(text); },
+        () => {}
+      );
+    } catch (e) {
+      await stopScan();
+      $('#scanHint').className = 'hint err';
+      $('#scanHint').textContent = '카메라를 켤 수 없어요: ' + e;
+    }
+  });
+  $('#stopScan').addEventListener('click', stopScan);
+
+  $('#scanFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file || !scannerAvailable()) return;
+    try {
+      const text = await getScanner().scanFile(file, false);
+      lookupBarcode(text);
+    } catch (err) {
+      $('#scanHint').className = 'hint err';
+      $('#scanHint').textContent = '사진에서 바코드를 찾지 못했어요. 바코드가 크게 나오게 다시 찍어 주세요.';
+    }
+    e.target.value = '';
+  });
+
+  // ---------- 바코드 조회 ----------
+  async function lookupBarcode(code) {
+    code = String(code).trim();
+    if (!code) return;
+    $('#barcodeInput').value = code;
+    try {
+      const p = await api('/api/products/barcode/' + encodeURIComponent(code));
+      toast(`${p.name} 인식 완료`);
+      selectProduct(p);
+    } catch (e) {
+      if (e.status === 404) {
+        toast('처음 보는 바코드예요. 제품 정보를 등록해 주세요.');
+        openNewProduct(code);
+      } else toast(e.message);
+    }
+  }
+  $('#barcodeBtn').addEventListener('click', () => lookupBarcode($('#barcodeInput').value));
+  $('#barcodeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') lookupBarcode(e.target.value); });
+
+  // ---------- 이름 검색 ----------
+  let timer;
+  $('#nameSearch').addEventListener('input', (e) => {
+    clearTimeout(timer);
+    const q = e.target.value.trim();
+    timer = setTimeout(async () => {
+      if (!q) { $('#searchResult').innerHTML = ''; return; }
+      const rows = await api('/api/products?q=' + encodeURIComponent(q));
+      $('#searchResult').innerHTML = rows.length ? rows.map((p) => `
+        <button class="item" data-id="${p.product_id}">
+          ${productImg(p.image, p.item_type)}
+          <div class="info"><div class="name">${esc(p.name)}</div>
+          <div class="meta">${TYPE_LABEL[p.item_type]} · ${esc(p.category_name)}${p.approved ? '' : ' · <span class="tag red">승인 대기</span>'}</div></div>
+        </button>`).join('') : '<p class="muted">검색 결과가 없어요.</p>';
+      $$('#searchResult .item').forEach((el) => el.addEventListener('click', () => selectProduct(rows.find((r) => r.product_id == el.dataset.id))));
+    }, 250);
+  });
+
+  // ---------- 새 제품 등록 ----------
+  function fillCategories() {
+    const type = $('#newType').value;
+    $('#newCategory').innerHTML = categories.filter((c) => c.item_type === type)
+      .map((c) => `<option value="${c.category_id}">${esc(c.name)}</option>`).join('');
+    $('#efficacyField').style.display = type === 'MEDICINE' ? 'block' : 'none';
+    renderImageGrid(type);
+    $('#newManage').value = type === 'HOUSEHOLD' ? 'STOCK' : 'EXPIRY';
+    syncManage();
+  }
+  function syncManage() {
+    const m = $('#newManage').value;
+    $('#daysLabel').textContent = { EXPIRY: '기본 소비기한(일)', STOCK: '보통 다 쓰는 데 걸리는 일수', REPLACE: '교체 주기(일)' }[m];
+    $('#openedField').style.display = m === 'EXPIRY' ? 'block' : 'none';
+  }
+  $('#newType').addEventListener('change', fillCategories);
+
+  // 기본 이미지 목록에서 선택
+  let imagePresets = [];
+  function renderImageGrid(type) {
+    const list = imagePresets.filter((i) => i.item_type === type);
+    $('#newImageKey').value = '';
+    $('#imageGrid').innerHTML = list.map((i) => `
+      <button type="button" class="img-opt" data-key="${esc(i.image_key)}">
+        <img src="/images/items/${esc(i.image_key)}.jpg" alt="" loading="lazy" onerror="this.onerror=null;this.src='/images/items/${TYPE_DEFAULT_IMAGE[type]}.jpg'">
+        ${esc(i.label)}
+      </button>`).join('');
+    $$('#imageGrid .img-opt').forEach((b) => b.addEventListener('click', () => {
+      $$('#imageGrid .img-opt').forEach((x) => x.classList.toggle('selected', x === b));
+      $('#newImageKey').value = b.dataset.key;
+    }));
+  }
+  $('#newManage').addEventListener('change', syncManage);
+
+  function openNewProduct(barcode = '') {
+    $('#newProductForm').reset();
+    $('#newBarcode').value = barcode;
+    fillCategories();
+    showStep('stepNew');
+  }
+  $('#newProductBtn').addEventListener('click', () => openNewProduct($('#barcodeInput').value.trim()));
+
+  $('#newProductForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    try {
+      const p = await post('/api/products', f);
+      toast('제품을 등록했어요.');
+      selectProduct(p);
+    } catch (err) { toast(err.message); }
+  });
+
+  // ---------- STEP 2: 물건 등록 ----------
+  async function predict() {
+    const r = await api(`/api/items/predict/${product.product_id}?purchaseDate=${$('#purchaseDate').value}`);
+    $('#dueDate').value = r.dueDate;
+    const p = r.product;
+    let hint = '';
+    if (p.manage_type === 'EXPIRY') hint = `제품 기준 소비기한 ${r.days}일로 계산한 예상 날짜예요. 포장에 적힌 날짜와 다르면 고쳐 주세요.`;
+    else if (p.manage_type === 'STOCK') hint = r.basis === 'history'
+      ? `우리 집은 평균 ${r.days}일마다 다 썼어요 (${r.historyCount}회 기록). 이 기준으로 소진일을 예측했어요.`
+      : `기본값 ${r.days}일 기준이에요. 다 쓴 기록이 쌓이면 우리 집 사용 패턴으로 예측해요.`;
+    else hint = `교체 주기 ${r.days}일 기준이에요.`;
+    $('#dueHint').textContent = hint;
+  }
+
+  function selectProduct(p) {
+    product = p;
+    const t = p.manage_type;
+    $('#productSummary').innerHTML = `
+      <div style="display:flex;gap:12px;align-items:center">
+        ${productImg(p.image, p.item_type, 'thumb lg')}
+        <div style="flex:1"><div style="font-weight:800;font-size:17px">${esc(p.name)}</div>
+        <div class="muted"><span class="tag green">${TYPE_LABEL[p.item_type]}</span><span class="tag">${esc(p.category_name)}</span><span class="tag">${MANAGE_LABEL[t]}</span></div>
+        ${p.barcode ? `<div class="muted">바코드 ${esc(p.barcode)}</div>` : ''}</div>
+      </div>`;
+    $('#itemForm').reset();
+    $('#itemLocation').value = p.storage;
+    $('#purchaseDate').value = todayStr();
+    $('#purchaseLabel').textContent = t === 'EXPIRY' ? '구매일' : '사용 시작일';
+    $('#dueLabel').textContent = DUE_LABEL[t];
+    $('#openedCheck').style.display = t === 'EXPIRY' ? 'block' : 'none';
+    showStep('step2');
+    predict().catch((e) => toast(e.message));
+  }
+  $('#purchaseDate').addEventListener('change', () => predict().catch(() => {}));
+
+  $('#itemForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    f.productId = product.product_id;
+    f.isOpened = !!f.isOpened;
+    try {
+      await post('/api/items', f);
+      toast('등록했어요');
+      if (fromPc) {
+        // 휴대폰(PC 연동) 모드: 같은 화면에서 계속 스캔
+        toast('등록 완료 · PC 화면에 전송됐어요');
+        setTimeout(() => showStep('step1'), 500);
+      } else {
+        setTimeout(() => { location.href = '/items.html?type=' + product.item_type; }, 600);
+      }
+    } catch (err) { toast(err.message); }
+  });
+
+  api('/api/products/categories').then((c) => { categories = c; }).catch((e) => toast(e.message));
+  api('/api/products/images').then((r) => { imagePresets = r; }).catch(() => {});
+
+  // ===================== PC ↔ 휴대폰 연동 =====================
+  const fromPc = new URLSearchParams(location.search).get('from') === 'pc';
+  if (fromPc) $('#pcBanner').style.display = 'block';
+
+  let pairToken = null, lastItemId = 0, pollTimer = null;
+  async function createQr() {
+    if (!window.matchMedia('(min-width: 900px)').matches) return; // 휴대폰 화면에서는 QR 안 띄움
+    try {
+      const r = await post('/api/pair');
+      pairToken = r.token;
+      $('#qr').innerHTML = '';
+      if (window.QRCode) new QRCode($('#qr'), { text: r.url, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.M });
+      else $('#qr').textContent = r.url;
+      setStatus(false);
+      const hint = [];
+      if (!r.reachable) hint.push('지금 주소(localhost)는 휴대폰에서 열 수 없어요. EC2나 터널 주소로 접속하거나 .env 에 PUBLIC_URL 을 넣어 주세요.');
+      else if (!r.secure) hint.push('HTTPS 주소가 아니면 휴대폰 카메라가 켜지지 않을 수 있어요.');
+      hint.push('QR 코드는 10분 동안 한 번만 쓸 수 있어요.');
+      $('#pairHint').textContent = hint.join(' ');
+      $('#pairHint').className = 'hint' + (!r.reachable ? ' err' : '');
+    } catch (e) { $('#pairHint').textContent = e.message; }
+  }
+  function setStatus(on) {
+    $('#pairStatus').className = 'pair-status' + (on ? ' on' : '');
+    $('#pairStatus').innerHTML = `<i></i>${on ? '휴대폰 연결됨' : '연결 대기 중'}`;
+  }
+  async function poll() {
+    try {
+      if (pairToken) {
+        const st = await api('/api/pair/' + pairToken);
+        setStatus(st.connected);
+      }
+      const r = await api('/api/items/recent?after=' + lastItemId);
+      if (lastItemId === 0) { lastItemId = r.maxId; return; } // 처음엔 기준점만 잡음
+      if (r.items.length) {
+        lastItemId = r.maxId;
+        const box = $('#liveList');
+        if (box.querySelector('p.muted')) box.innerHTML = '';
+        r.items.slice().reverse().forEach((it) => {
+          box.insertAdjacentHTML('afterbegin', itemRow(it));
+        });
+        toast(`${r.items[0].product_name} 등록됨`);
+      }
+    } catch (e) { /* 다음 주기에 다시 시도 */ }
+  }
+  if (window.matchMedia('(min-width: 900px)').matches && !fromPc) {
+    createQr();
+    poll();
+    pollTimer = setInterval(poll, 3000);
+    $('#newQr').addEventListener('click', createQr);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>알림 - HomeObject</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1f8f5f">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="back" onclick="history.length > 1 ? history.back() : location.href='/home.html'">‹</button>
+    <h1>알림</h1>
+    <button class="btn light small" id="readAll">모두 읽음</button>
+  </header>
+  <div class="page narrow">
+    <p class="muted" id="desc"></p>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script src="/js/item-sheet.js"></script>
+<script>
+  renderNav('');
+
+  async function load() {
+    await post('/api/notifications/refresh');
+    const [rows, s] = await Promise.all([api('/api/notifications'), api('/api/notifications/summary')]);
+    $('#desc').textContent = `기한 ${s.alertDays}일 전부터 알려드려요. (마이페이지에서 변경 가능)`;
+    const list = $('#list');
+    if (!rows.length) {
+      list.innerHTML = '<div class="card empty">알림이 없어요</div>';
+      return;
+    }
+    let lastDate = '';
+    list.innerHTML = rows.map((n) => {
+      const head = n.noti_date !== lastDate ? `<div class="muted" style="margin:8px 2px 0;font-weight:700">${n.noti_date === todayStr() ? '오늘' : n.noti_date}</div>` : '';
+      lastDate = n.noti_date;
+            const handled = n.status !== 'ACTIVE' ? '<span class="tag">정리됨</span>' : '';
+      return `${head}
+        <button class="item" data-id="${n.noti_id}" data-item="${n.item_id}" style="${n.is_read ? 'opacity:.6' : ''}">
+          ${productImg(n.image, n.item_type)}
+          <div class="info"><div class="name" style="white-space:normal">${esc(n.message)}</div>
+          <div class="meta"><span class="tag ${n.noti_type === 'EXPIRED' ? 'red' : ''}">${n.noti_type === 'EXPIRED' ? '기한 지남' : '임박'}</span>${TYPE_LABEL[n.item_type]} ${handled}</div></div>
+          ${n.is_read ? '' : '<span class="badge-dot" style="position:static;min-width:10px;height:10px;padding:0"></span>'}
+        </button>`;
+    }).join('');
+    $$('.item', list).forEach((el) => el.addEventListener('click', async () => {
+      await post(`/api/notifications/${el.dataset.id}/read`).catch(() => {});
+      el.style.opacity = '.6';
+      showItemDetail(el.dataset.item, refresh, s.alertDays);
+    }));
+  }
+  const refresh = () => load().catch((e) => toast(e.message));
+
+  $('#readAll').addEventListener('click', async () => {
+    try { toast((await post('/api/notifications/read-all')).message); refresh(); } catch (e) { toast(e.message); }
+  });
+  refresh();
+</script>
+</body>
+</html>

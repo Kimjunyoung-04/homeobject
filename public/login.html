@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>로그인 - HomeObject</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1f8f5f">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app no-nav">
+  <div class="auth-wrap">
+    <div class="logo">
+      <div class="mark"><img src="/icons/icon-192.png" alt="" width="64" height="64" style="border-radius:16px"></div>
+      <h1>HomeObject</h1>
+      <p>우리 집 식재료 · 생활용품 · 상비약 기한 관리</p>
+    </div>
+
+    <form id="loginForm" class="card">
+      <div class="field">
+        <label for="loginId">아이디 (이메일)</label>
+        <input class="input" id="loginId" type="email" autocomplete="username" placeholder="example@email.com" required>
+      </div>
+      <div class="field">
+        <label for="password">비밀번호</label>
+        <input class="input" id="password" type="password" autocomplete="current-password" placeholder="비밀번호" required>
+      </div>
+      <p id="err" class="hint err" style="display:none"></p>
+      <button class="btn mt8" type="submit">로그인</button>
+      <a href="/signup.html" class="btn gray mt8">회원가입</a>
+    </form>
+
+    <div class="demo-box">
+      <b>시연용 계정</b><br>
+      데모: demo@homeobject.com / demo1234<br>
+      관리자: admin@homeobject.com / admin1234
+    </div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+  $('#loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#err').style.display = 'none';
+    try {
+      await post('/api/auth/login', { loginId: $('#loginId').value, password: $('#password').value });
+      location.href = '/home.html';
+    } catch (err) {
+      $('#err').textContent = err.message;
+      $('#err').style.display = 'block';
+    }
+  });
+</script>
+</body>
+</html>

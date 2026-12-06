@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>시연용 바코드 - HomeObject</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <style>
+    .codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .code { background: #fff; border-radius: 12px; padding: 10px; text-align: center; box-shadow: var(--shadow); }
+    .code svg { width: 100%; height: auto; }
+    .code div { font-size: 13px; font-weight: 700; }
+  </style>
+</head>
+<body>
+<div class="app no-nav">
+  <header class="topbar">
+    <button class="back" onclick="history.length > 1 ? history.back() : location.href='/mypage.html'">‹</button>
+    <h1>시연용 바코드</h1>
+  </header>
+  <div class="page">
+    <p class="muted">샘플 데이터에 들어 있는 바코드예요. 노트북 화면에 띄워 놓고 휴대폰의 "물건 등록 → 카메라 스캔"으로 찍어 보세요. 실제 제품 바코드도 "새 제품 등록"을 하면 다음부터 인식돼요.</p>
+    <div class="codes" id="codes"></div>
+  </div>
+</div>
+<script>
+  const samples = [
+    ['8809990000012', '흰우유'], ['8809990000043', '돼지고기 앞다리'], ['8809990000418', '한우 등심'], ['8809990000425', '양갈비'],
+    ['8809990000432', '고등어'], ['8809990000449', '냉동 새우'], ['8809990000067', '두부'], ['8809990000074', '계란'],
+    ['8809990000456', '사과'], ['8809990000111', '식빵'], ['8809990000463', '봉지라면'], ['8809990000487', '생수'],
+    ['8809990000142', '두루마리 휴지'], ['8809990000159', '샴푸'], ['8809990000180', '주방세제'], ['8809990000241', '칫솔'],
+    ['8809990000258', '수세미'], ['8809990000296', '선크림'], ['8809990000326', '해열진통제'], ['8809990000364', '감기약'],
+    ['8809990000388', '상처 연고'], ['8809990000395', '일회용 밴드'], ['8809990000401', '파스'], ['8809990000494', '상처 소독약'],
+  ];
+  const box = document.getElementById('codes');
+  samples.forEach(([code, name], i) => {
+    box.insertAdjacentHTML('beforeend', `<div class="code"><svg id="b${i}"></svg><div>${name}</div></div>`);
+    if (window.JsBarcode) JsBarcode(`#b${i}`, code, { format: 'EAN13', height: 60, fontSize: 14, margin: 4 });
+  });
+</script>
+</body>
+</html>

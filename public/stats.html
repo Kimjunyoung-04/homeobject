@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>통계 - HomeObject</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1f8f5f">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="back" onclick="history.length > 1 ? history.back() : location.href='/home.html'">‹</button>
+    <h1>통계</h1>
+  </header>
+  <div class="page">
+    <div class="grid-2">
+      <div class="tile"><span>최근 6개월 다 쓴 물건</span><b id="usedTotal" style="color:var(--main)">0개</b></div>
+      <div class="tile"><span>최근 6개월 버린 물건</span><b id="dispTotal" style="color:var(--red)">0개</b></div>
+    </div>
+
+    <div class="desk-2col-even"><div>
+    <div class="section-title"><h2>월별 다 씀 vs 폐기</h2></div>
+    <div class="card">
+      <div class="legend"><span><i style="background:var(--main)"></i>다 씀</span><span><i style="background:var(--red)"></i>버림</span></div>
+      <div id="monthly" class="mt8"></div>
+      <p class="muted mt8" id="wasteRate"></p>
+    </div>
+    </div><div>
+
+    <div class="section-title"><h2>자주 버리는 카테고리</h2></div>
+    <div class="card" id="waste"></div>
+    </div></div>
+
+    <div class="section-title"><h2>생활용품 실제 소진 주기</h2></div>
+    <div class="card">
+      <p class="muted" style="margin-top:0">다 쓴 기록으로 계산한 우리 집 평균이에요. 다음 소진일 예측에 사용돼요.</p>
+      <div id="cycles"></div>
+    </div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+  renderNav('stats');
+
+  async function load() {
+    const [monthly, waste, cycles] = await Promise.all([api('/api/stats/monthly'), api('/api/stats/waste'), api('/api/stats/cycles')]);
+
+    // 월별 막대
+    const used = monthly.reduce((a, m) => a + m.used_count, 0);
+    const disp = monthly.reduce((a, m) => a + m.disposed_count, 0);
+    $('#usedTotal').textContent = `${used}개`;
+    $('#dispTotal').textContent = `${disp}개`;
+    const max = Math.max(1, ...monthly.map((m) => m.used_count + m.disposed_count));
+    $('#monthly').innerHTML = monthly.length ? monthly.map((m) => `
+      <div class="bar-row">
+        <span>${Number(m.month.slice(5))}월</span>
+        <div class="bar"><i class="g" style="width:${m.used_count / max * 100}%"></i><i class="r" style="width:${m.disposed_count / max * 100}%"></i></div>
+        <span class="muted">${m.used_count} / ${m.disposed_count}개</span>
+      </div>`).join('') : '<p class="muted">아직 기록이 없어요.</p>';
+    const disposedAmount = monthly.reduce((a, m) => a + m.disposed_amount, 0);
+    $('#wasteRate').textContent = used + disp
+      ? `폐기율 ${Math.round(disp / (used + disp) * 100)}% · 버린 금액 ${won(disposedAmount)}`
+      : '';
+
+    // 카테고리별 폐기
+    const wmax = Math.max(1, ...waste.map((w) => w.cnt));
+    $('#waste').innerHTML = waste.length ? waste.map((w, i) => `
+      <div class="bar-row" style="grid-template-columns:110px 1fr 80px">
+        <span>${i + 1}. ${esc(w.category_name)}</span>
+        <div class="bar"><i class="r" style="width:${w.cnt / wmax * 100}%"></i></div>
+        <span class="muted">${w.cnt}개 · ${won(w.amount)}</span>
+      </div>`).join('') + (waste[0] ? `<p class="hint">${esc(waste[0].category_name)}을(를) 가장 많이 버렸어요. 다음엔 조금씩 사 보세요.</p>` : '')
+      : '<p class="muted">버린 물건이 없어요</p>';
+
+    // 소진 주기
+    $('#cycles').innerHTML = cycles.length ? `
+      <table class="simple">
+        <tr><th>제품</th><th>기본값</th><th>우리 집</th><th>기록</th></tr>
+        ${cycles.map((c) => {
+          const diff = c.avg_days - c.default_days;
+          const tag = diff < 0 ? `<span class="tag red">${-diff}일 빠름</span>` : diff > 0 ? `<span class="tag blue">${diff}일 느림</span>` : '';
+          return `<tr><td>${esc(c.name)}</td><td>${c.default_days}일</td><td><b>${c.avg_days}일</b> ${tag}</td><td>${c.times}회</td></tr>`;
+        }).join('')}
+      </table>` : '<p class="muted">아직 다 쓴 생활용품 기록이 없어요.</p>';
+  }
+  load().catch((e) => toast(e.message));
+</script>
+</body>
+</html>

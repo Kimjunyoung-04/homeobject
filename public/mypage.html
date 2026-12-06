@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>마이페이지 - HomeObject</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1f8f5f">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <h1>마이페이지</h1>
+    <a class="icon-btn" href="/alerts.html" aria-label="알림" data-icon="bell"><span class="badge-dot" id="bellBadge" style="display:none"></span></a>
+  </header>
+  <div class="page">
+    <div class="card" style="display:flex;align-items:center;gap:14px">
+      <div style="width:54px;height:54px;border-radius:18px;background:var(--main-soft);display:grid;place-items:center;font-size:22px;font-weight:800;color:var(--main-dark)" id="avatar"></div>
+      <div style="flex:1">
+        <div style="font-weight:800;font-size:18px" id="myName"></div>
+        <div class="muted" id="myId"></div>
+      </div>
+      <span class="tag green" id="myRole"></span>
+    </div>
+
+    <!-- 우리 집 -->
+    <div class="desk-2col-even"><div>
+    <div class="section-title"><h2>우리 집</h2></div>
+    <div class="card">
+      <div class="field">
+        <label>현재 집</label>
+        <select class="select" id="houseSelect"></select>
+      </div>
+      <label class="muted" style="font-weight:700">가족 초대 코드</label>
+      <div class="code-box mt8" id="inviteCode">------</div>
+      <p class="hint center">가족·룸메이트가 이 코드를 입력하면 같은 물건 목록을 함께 관리해요.</p>
+      <div class="mt12"><b style="font-size:14px">구성원</b> <span class="muted" id="memberCount"></span></div>
+      <div id="members" class="mt8"></div>
+      <div class="btn-grid mt12">
+        <button class="btn light" id="joinBtn">초대 코드로 참여</button>
+        <button class="btn gray" id="newHouseBtn">새 집 만들기</button>
+      </div>
+      <button class="btn gray mt8" id="renameBtn" style="display:none">집 이름 바꾸기</button>
+      <button class="btn red mt8" id="leaveBtn" style="display:none">이 집에서 나가기</button>
+    </div>
+
+    <!-- 내 정보 -->
+    </div><div>
+    <div class="section-title"><h2>내 정보</h2></div>
+    <form class="card" id="profileForm">
+      <div class="row">
+        <div class="field"><label>이름</label><input class="input" name="name" required></div>
+        <div class="field"><label>닉네임</label><input class="input" name="nickname" required></div>
+      </div>
+      <div class="field"><label>전화번호</label><input class="input" name="phone"></div>
+      <div class="field">
+        <label>알림 받을 시점</label>
+        <select class="select" name="alertDays">
+          <option value="1">1일 전부터</option><option value="2">2일 전부터</option><option value="3">3일 전부터</option>
+          <option value="5">5일 전부터</option><option value="7">7일 전부터</option><option value="14">14일 전부터</option>
+        </select>
+      </div>
+      <button class="btn">저장</button>
+    </form>
+
+    <div class="section-title"><h2>설정</h2></div>
+    <div class="menu-list">
+      <a href="/stats.html">통계 보기 <span class="arrow">›</span></a>
+      <a href="/barcodes.html">시연용 바코드 <span class="arrow">›</span></a>
+      <a href="/admin.html" id="adminLink" style="display:none">관리자 페이지 <span class="arrow">›</span></a>
+      <button id="pwBtn">비밀번호 변경 <span class="arrow">›</span></button>
+      <button id="logoutBtn">로그아웃 <span class="arrow">›</span></button>
+      <button id="deleteBtn" style="color:var(--red)">회원 탈퇴 <span class="arrow">›</span></button>
+    </div>
+    </div></div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+  renderNav('my');
+  let me;
+
+  async function load() {
+    me = await api('/api/auth/me');
+    const u = me.user;
+    $('#myName').textContent = `${u.nickname} (${u.name})`;
+    $('#avatar').textContent = (u.nickname || u.name || '?').slice(0, 1);
+    $('#myId').textContent = u.login_id;
+    $('#myRole').textContent = u.role === 'ADMIN' ? '관리자' : '일반 회원';
+    $('#adminLink').style.display = u.role === 'ADMIN' ? 'flex' : 'none';
+
+    const f = $('#profileForm');
+    f.name.value = u.name; f.nickname.value = u.nickname; f.phone.value = u.phone || '';
+    if (![...f.alertDays.options].some((o) => o.value == u.alert_days)) f.alertDays.add(new Option(`${u.alert_days}일 전부터`, u.alert_days));
+    f.alertDays.value = u.alert_days;
+
+    $('#houseSelect').innerHTML = me.households.map((h) =>
+      `<option value="${h.household_id}" ${me.current && h.household_id === me.current.household_id ? 'selected' : ''}>${esc(h.name)} (${h.member_count}명${h.member_role === 'OWNER' ? ', 내가 만든 집' : ''})</option>`).join('');
+    if (me.current) {
+      $('#inviteCode').textContent = me.current.invite_code;
+      const owner = me.current.member_role === 'OWNER';
+      $('#renameBtn').style.display = owner ? 'flex' : 'none';
+      $('#leaveBtn').style.display = owner ? 'none' : 'flex';
+      const members = await api('/api/households/current/members');
+      $('#memberCount').textContent = `${members.length}명`;
+      $('#members').innerHTML = members.map((m) =>
+        `<span class="tag ${m.member_role === 'OWNER' ? 'green' : ''}" style="font-size:13px;padding:5px 10px;margin-bottom:6px">${m.member_role === 'OWNER' ? '집주인 · ' : ''}${esc(m.nickname)}</span>`).join('');
+    }
+    loadBellBadge();
+  }
+  const refresh = () => load().catch((e) => toast(e.message));
+
+  $('#houseSelect').addEventListener('change', async (e) => {
+    try { toast((await post('/api/households/switch', { householdId: e.target.value })).message); refresh(); } catch (err) { toast(err.message); }
+  });
+  $('#joinBtn').addEventListener('click', async () => {
+    const code = prompt('가족에게 받은 초대 코드 6자리를 입력하세요');
+    if (!code) return;
+    try { toast((await post('/api/households/join', { code })).message); refresh(); } catch (e) { toast(e.message); }
+  });
+  $('#newHouseBtn').addEventListener('click', async () => {
+    const name = prompt('새 집 이름 (예: 자취방, 본가)');
+    if (!name) return;
+    try { await post('/api/households', { name }); toast('새 집을 만들었어요.'); refresh(); } catch (e) { toast(e.message); }
+  });
+  $('#renameBtn').addEventListener('click', async () => {
+    const name = prompt('바꿀 집 이름', me.current.name);
+    if (!name) return;
+    try { toast((await put('/api/households/current', { name })).message); refresh(); } catch (e) { toast(e.message); }
+  });
+  $('#leaveBtn').addEventListener('click', async () => {
+    if (!confirm('이 집에서 나갈까요?')) return;
+    try { toast((await post('/api/households/current/leave')).message); refresh(); } catch (e) { toast(e.message); }
+  });
+
+  $('#profileForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { toast((await put('/api/auth/me', Object.fromEntries(new FormData(e.target)))).message); refresh(); } catch (err) { toast(err.message); }
+  });
+
+  $('#pwBtn').addEventListener('click', () => {
+    const sheet = openSheet(`
+      <h3>비밀번호 변경</h3>
+      <form id="pwForm" class="card mt12">
+        <div class="field"><label>현재 비밀번호</label><input class="input" type="password" name="currentPassword" required></div>
+        <div class="field"><label>새 비밀번호 (6자 이상)</label><input class="input" type="password" name="newPassword" minlength="6" required></div>
+        <button class="btn">변경</button>
+      </form>`);
+    sheet.querySelector('#pwForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { toast((await put('/api/auth/me/password', Object.fromEntries(new FormData(e.target)))).message); closeSheet(); } catch (err) { toast(err.message); }
+    });
+  });
+
+  $('#logoutBtn').addEventListener('click', async () => { await post('/api/auth/logout'); location.href = '/login.html'; });
+
+  $('#deleteBtn').addEventListener('click', async () => {
+    if (!confirm('정말 탈퇴할까요? 내가 만든 집과 그 안의 물건 기록도 모두 삭제돼요.')) return;
+    const password = prompt('확인을 위해 비밀번호를 입력하세요');
+    if (!password) return;
+    try { await del('/api/auth/me', { password }); alert('탈퇴되었습니다.'); location.href = '/login.html'; } catch (e) { toast(e.message); }
+  });
+
+  refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>관리자 - HomeObject</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="back" onclick="location.href='/mypage.html'">‹</button>
+    <h1>관리자 페이지</h1>
+  </header>
+  <div class="page">
+    <div class="grid-3" id="overview"></div>
+
+    <div class="segment mt16" id="tabs">
+      <button data-tab="pending" class="active">승인 대기</button>
+      <button data-tab="products">전체 제품</button>
+      <button data-tab="users">회원</button>
+    </div>
+    <div class="search mt12" id="searchWrap"><input class="input" id="q" placeholder="제품명 또는 바코드"></div>
+    <div class="list grid-desktop mt12" id="list"></div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+  renderNav('');
+  let tab = 'pending';
+  let categories = [];
+
+  async function loadOverview() {
+    const o = await api('/api/admin/overview');
+    $('#overview').innerHTML = [
+      [o.users, '회원'], [o.households, '집'], [o.products, '제품'],
+      [o.pending, '승인 대기'], [o.active_items, '보관 중 물건'],
+    ].map(([n, l]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join('');
+  }
+
+  function productRow(p) {
+    return `
+      <div class="item" style="cursor:default;align-items:flex-start">
+        ${productImg(p.image, p.item_type)}
+        <div class="info">
+          <div class="name" style="white-space:normal">${esc(p.name)} ${p.approved ? '' : '<span class="tag red">승인 대기</span>'}</div>
+          <div class="meta">${TYPE_LABEL[p.item_type]} · ${esc(p.category_name)} · ${MANAGE_LABEL[p.manage_type]} ${p.default_days}일${p.opened_days ? ` · 개봉 후 ${p.opened_days}일` : ''}</div>
+          <div class="meta">바코드 ${esc(p.barcode || '없음')} · 등록 ${esc(p.creator || '관리자')} · 사용 ${p.used_count}건</div>
+          <div class="row mt8" style="flex-wrap:wrap">
+            ${p.approved ? '' : `<button class="btn small" data-approve="${p.product_id}">승인</button>`}
+            <button class="btn gray small" data-edit="${p.product_id}">수정</button>
+            <button class="btn red small" data-del="${p.product_id}">삭제</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  async function load() {
+    $('#searchWrap').style.display = tab === 'users' ? 'none' : 'block';
+    const list = $('#list');
+    if (tab === 'users') {
+      const users = await api('/api/admin/users');
+      list.innerHTML = `<div class="card" style="grid-column:1/-1"><table class="simple"><tr><th>ID</th><th>닉네임</th><th>권한</th><th>집</th><th>가입일</th></tr>
+        ${users.map((u) => `<tr><td>${esc(u.login_id)}</td><td>${esc(u.nickname)}</td><td>${u.role === 'ADMIN' ? '관리자' : '회원'}</td><td>${u.house_count}</td><td>${String(u.created_at).slice(0, 10)}</td></tr>`).join('')}
+      </table></div>`;
+      return;
+    }
+    const qs = new URLSearchParams();
+    if (tab === 'pending') qs.set('pending', '1');
+    if ($('#q').value.trim()) qs.set('q', $('#q').value.trim());
+    const rows = await api('/api/admin/products?' + qs);
+    list.innerHTML = rows.map(productRow).join('') || '<div class="card empty">해당하는 제품이 없어요</div>';
+    $$('[data-approve]').forEach((b) => b.addEventListener('click', async () => { toast((await post(`/api/admin/products/${b.dataset.approve}/approve`)).message); refresh(); }));
+    $$('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('제품을 삭제할까요?')) return;
+      try { toast((await del(`/api/admin/products/${b.dataset.del}`)).message); refresh(); } catch (e) { toast(e.message); }
+    }));
+    $$('[data-edit]').forEach((b) => b.addEventListener('click', () => editProduct(rows.find((r) => r.product_id == b.dataset.edit))));
+  }
+
+  function editProduct(p) {
+    const sheet = openSheet(`
+      <h3>제품 수정</h3>
+      <form id="pForm" class="card mt12">
+        <div class="field"><label>바코드</label><input class="input" name="barcode" value="${esc(p.barcode || '')}"></div>
+        <div class="field"><label>제품명</label><input class="input" name="name" value="${esc(p.name)}" required></div>
+        <div class="field"><label>제조사</label><input class="input" name="maker" value="${esc(p.maker || '')}"></div>
+        <div class="field"><label>카테고리</label><select class="select" name="categoryId">
+          ${categories.map((c) => `<option value="${c.category_id}" ${c.category_id === p.category_id ? 'selected' : ''}>[${TYPE_LABEL[c.item_type]}] ${esc(c.name)}</option>`).join('')}
+        </select></div>
+        <div class="field"><label>관리 방식</label><select class="select" name="manageType">
+          ${Object.entries(MANAGE_LABEL).map(([k, v]) => `<option value="${k}" ${k === p.manage_type ? 'selected' : ''}>${v}</option>`).join('')}
+        </select></div>
+        <div class="row">
+          <div class="field"><label>기본 일수</label><input class="input" type="number" name="defaultDays" value="${p.default_days}" min="1" required></div>
+          <div class="field"><label>개봉 후 일수</label><input class="input" type="number" name="openedDays" value="${p.opened_days ?? ''}" min="1"></div>
+        </div>
+        <div class="field"><label>보관</label><select class="select" name="storage">
+          ${Object.entries(LOC_LABEL).map(([k, v]) => `<option value="${k}" ${k === p.storage ? 'selected' : ''}>${v}</option>`).join('')}
+        </select></div>
+        <div class="field"><label>효능</label><input class="input" name="efficacy" value="${esc(p.efficacy || '')}"></div>
+        <div class="field"><label>이미지</label><select class="select" name="imageKey">
+          <option value="">카테고리 기본 이미지</option>
+          ${images.map((i) => `<option value="${esc(i.image_key)}" ${i.image_key === p.image_key ? 'selected' : ''}>[${TYPE_LABEL[i.item_type]}] ${esc(i.label)}</option>`).join('')}
+        </select></div>
+        <button class="btn">저장</button>
+      </form>`);
+    sheet.querySelector('#pForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { toast((await put(`/api/admin/products/${p.product_id}`, Object.fromEntries(new FormData(e.target)))).message); closeSheet(); refresh(); }
+      catch (err) { toast(err.message); }
+    });
+  }
+
+  const refresh = () => { loadOverview().catch(() => {}); load().catch((e) => toast(e.message)); };
+  $$('#tabs button').forEach((b) => b.addEventListener('click', () => {
+    tab = b.dataset.tab;
+    $$('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
+    refresh();
+  }));
+  let timer;
+  $('#q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(refresh, 300); });
+
+  let images = [];
+  api('/api/products/categories').then((c) => { categories = c; });
+  api('/api/products/images').then((r) => { images = r; });
+  refresh();
+</script>
+</body>
+</html>

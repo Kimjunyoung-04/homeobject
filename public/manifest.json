@@ -1,0 +1,16 @@
+{
+  "name": "HomeObject - 우리 집 물건 기한 관리",
+  "short_name": "HomeObject",
+  "description": "식재료 · 생활용품 · 상비약 기한과 재고를 관리해요",
+  "start_url": "/home.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f3",
+  "theme_color": "#1f8f5f",
+  "lang": "ko",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

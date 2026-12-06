@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>장보기 - HomeObject</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1f8f5f">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <h1>장보기 목록</h1>
+    <a class="icon-btn" href="/alerts.html" aria-label="알림" data-icon="bell"><span class="badge-dot" id="bellBadge" style="display:none"></span></a>
+  </header>
+  <div class="page">
+    <form class="card" id="addForm">
+      <div class="row">
+        <input class="input" name="name" placeholder="살 물건 (예: 대파)" required style="flex:3">
+        <input class="input" name="quantity" type="number" min="1" value="1" style="flex:1">
+        <button class="btn small" style="flex:none">추가</button>
+      </div>
+      <p class="hint">재고형 물건을 "다 썼어요" 하면 여기에 자동으로 추가돼요. 가족과 같이 보는 목록이에요.</p>
+    </form>
+
+    <div class="desk-2col-even">
+      <div>
+        <div class="section-title"><h2>살 것</h2><span class="muted" id="todoCount"></span></div>
+        <div class="list" id="todo"></div>
+      </div>
+      <div>
+        <div class="section-title"><h2>산 것</h2><button id="clearBought">정리하기</button></div>
+        <div class="list" id="bought"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+  renderNav('shopping');
+
+  function row(s) {
+    return `
+      <div class="item" style="cursor:default">
+        <input type="checkbox" data-toggle="${s.shop_id}" ${s.is_bought ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--main)">
+        <div class="info">
+          <div class="name" style="${s.is_bought ? 'text-decoration:line-through;color:var(--sub)' : ''}">${esc(s.name)} <span class="muted">× ${s.quantity}</span></div>
+          <div class="meta">${s.auto_added ? '<span class="tag green">자동 추가</span>' : ''}${esc(s.added_by_name || '')} · ${String(s.created_at).slice(5, 10)}</div>
+        </div>
+        <button class="btn gray small" data-del="${s.shop_id}">삭제</button>
+      </div>`;
+  }
+
+  async function load() {
+    const rows = await api('/api/shopping');
+    const todo = rows.filter((r) => !r.is_bought);
+    const bought = rows.filter((r) => r.is_bought);
+    $('#todoCount').textContent = `${todo.length}개`;
+    $('#todo').innerHTML = todo.map(row).join('') || '<div class="card empty">살 물건이 없어요</div>';
+    $('#bought').innerHTML = bought.map(row).join('') || '<p class="muted">아직 없어요</p>';
+    $$('[data-toggle]').forEach((el) => el.addEventListener('change', async () => { await post(`/api/shopping/${el.dataset.toggle}/toggle`); refresh(); }));
+    $$('[data-del]').forEach((el) => el.addEventListener('click', async () => { await del(`/api/shopping/${el.dataset.del}`); refresh(); }));
+  }
+  const refresh = () => { load().catch((e) => toast(e.message)); loadBellBadge(); };
+
+  $('#addForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await post('/api/shopping', Object.fromEntries(new FormData(e.target)));
+      e.target.reset();
+      refresh();
+    } catch (err) { toast(err.message); }
+  });
+  $('#clearBought').addEventListener('click', async () => { toast((await del('/api/shopping/bought')).message); refresh(); });
+  refresh();
+</script>
+</body>
+</html>

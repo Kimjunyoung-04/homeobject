@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>회원가입 - HomeObject</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1f8f5f">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app no-nav">
+  <header class="topbar">
+    <button class="back" onclick="location.href='/login.html'">‹</button>
+    <h1>회원가입</h1>
+  </header>
+  <div class="page">
+    <form id="signupForm" class="card">
+      <div class="field">
+        <label for="loginId">아이디 (이메일)</label>
+        <div class="row">
+          <input class="input" id="loginId" type="email" placeholder="example@email.com" required style="flex:2">
+          <button type="button" class="btn light small" id="checkBtn" style="flex:none">중복 확인</button>
+        </div>
+        <p id="idHint" class="hint">이메일 형식으로 입력하고 중복 확인을 눌러 주세요.</p>
+      </div>
+      <div class="field">
+        <label for="password">비밀번호</label>
+        <input class="input" id="password" type="password" placeholder="6자 이상" minlength="6" required>
+      </div>
+      <div class="field">
+        <label for="password2">비밀번호 확인</label>
+        <input class="input" id="password2" type="password" placeholder="한 번 더 입력" required>
+        <p id="pwHint" class="hint"></p>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="name">이름</label>
+          <input class="input" id="name" placeholder="홍길동" required>
+        </div>
+        <div class="field">
+          <label for="nickname">닉네임</label>
+          <input class="input" id="nickname" placeholder="길동" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="phone">전화번호 (선택)</label>
+        <input class="input" id="phone" placeholder="010-0000-0000">
+      </div>
+      <p id="err" class="hint err" style="display:none"></p>
+      <button class="btn mt8" type="submit">가입하기</button>
+      <p class="muted center mt12">가입하면 '닉네임네 집'이 자동으로 만들어져요.<br>가족은 마이페이지의 초대 코드로 함께 쓸 수 있어요.</p>
+    </form>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+  let checkedId = null;
+
+  $('#loginId').addEventListener('input', () => {
+    checkedId = null;
+    $('#idHint').className = 'hint';
+    $('#idHint').textContent = '중복 확인을 눌러 주세요.';
+  });
+
+  // 1.1 ID 중복 체크
+  $('#checkBtn').addEventListener('click', async () => {
+    const id = $('#loginId').value.trim();
+    try {
+      const r = await post('/api/auth/check-id', { loginId: id });
+      if (r.available) {
+        checkedId = id;
+        $('#idHint').className = 'hint ok';
+        $('#idHint').textContent = '사용할 수 있는 아이디입니다.';
+      } else {
+        $('#idHint').className = 'hint err';
+        $('#idHint').textContent = '이미 사용 중인 아이디입니다.';
+      }
+    } catch (e) {
+      $('#idHint').className = 'hint err';
+      $('#idHint').textContent = e.message;
+    }
+  });
+
+  $('#password2').addEventListener('input', () => {
+    const same = $('#password').value === $('#password2').value;
+    $('#pwHint').className = 'hint ' + (same ? 'ok' : 'err');
+    $('#pwHint').textContent = same ? '비밀번호가 일치합니다.' : '비밀번호가 일치하지 않습니다.';
+  });
+
+  $('#signupForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('#err');
+    err.style.display = 'none';
+    const show = (m) => { err.textContent = m; err.style.display = 'block'; };
+    if (checkedId !== $('#loginId').value.trim()) return show('아이디 중복 확인을 해 주세요.');
+    if ($('#password').value !== $('#password2').value) return show('비밀번호가 일치하지 않습니다.');
+    try {
+      await post('/api/auth/signup', {
+        loginId: $('#loginId').value.trim(), password: $('#password').value,
+        name: $('#name').value, nickname: $('#nickname').value, phone: $('#phone').value,
+      });
+      location.href = '/home.html';
+    } catch (e2) { show(e2.message); }
+  });
+</script>
+</body>
+</html>

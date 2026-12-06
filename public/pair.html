@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PC 연결 - HomeObject</title>
+  <meta name="theme-color" content="#1f8f5f">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app no-nav">
+  <div class="auth-wrap">
+    <div class="logo">
+      <div class="mark"><img src="/icons/icon-192.png" alt="" width="64" height="64" style="border-radius:16px"></div>
+      <h1>PC와 연결 중</h1>
+      <p id="msg">잠시만 기다려 주세요…</p>
+    </div>
+    <a class="btn" id="goBtn" href="/add.html?from=pc" style="display:none">바코드 찍으러 가기</a>
+    <a class="btn gray mt8" id="loginBtn" href="/login.html" style="display:none">직접 로그인하기</a>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+  // PC 화면의 QR 코드 주소: /pair.html?t=토큰 → 같은 계정으로 로그인 후 스캔 화면으로 이동
+  (async () => {
+    const token = new URLSearchParams(location.search).get('t');
+    try {
+      const r = await post('/api/pair/claim', { token });
+      $('#msg').textContent = r.message;
+      $('#goBtn').style.display = 'flex';
+      setTimeout(() => { location.replace('/add.html?from=pc'); }, 900);
+    } catch (e) {
+      $('#msg').textContent = e.message;
+      $('#loginBtn').style.display = 'flex';
+    }
+  })();
+</script>
+</body>
+</html>
